@@ -1,7 +1,7 @@
 """Qwen3 语音 sidecar：ASR（高精度识别）+ TTS（语音合成/音色克隆）独立容器
 
 独立于主服务的 FastAPI 服务，三模型均惰性加载 + 空闲自动卸载释放内存：
-  - ASR / TTS(CustomVoice) 首次请求时加载，空闲超 SPEECH_IDLE_UNLOAD 分钟（默认 10）自动卸载
+  - ASR / TTS(CustomVoice) 首次请求时加载，空闲超 SPEECH_IDLE_UNLOAD 分钟（默认 30）自动卸载
   - TTS Base（音色克隆用）首次克隆请求时加载，空闲超 TTS_BASE_IDLE_UNLOAD 分钟（默认 30）自动卸载
 
 端点：
@@ -62,7 +62,7 @@ SPEECH_DEVICE = os.environ.get("SPEECH_DEVICE", "").strip().upper()  # 空 = 自
 TTS_LOAD_TIMEOUT = float(os.environ.get("TTS_LOAD_TIMEOUT", "2700"))  # 等待模型就绪秒数（自动下载串行转换时首请求会等待较久）
 TTS_BASE_LOAD_TIMEOUT = float(os.environ.get("TTS_BASE_LOAD_TIMEOUT", "3000"))  # Base 惰性加载（含首次下载）
 TTS_BASE_IDLE_UNLOAD = float(os.environ.get("TTS_BASE_IDLE_UNLOAD", "30"))  # Base 空闲卸载阈值（分钟，0=常驻）
-IDLE_UNLOAD_MIN = float(os.environ.get("SPEECH_IDLE_UNLOAD", "10"))  # TTS/ASR 空闲卸载阈值（分钟，0=常驻）
+IDLE_UNLOAD_MIN = float(os.environ.get("SPEECH_IDLE_UNLOAD", "30"))  # TTS/ASR 空闲卸载阈值（分钟，0=常驻）
 # TTS int8 权重压缩（SPEECH_TTS_INT8=0 关闭）：加载前对 fp16 IR 做 nncf int8 压缩（原地覆盖+标记）。
 # 逐 token 自回归生成受内存带宽限制，int8 预计提速 1.5-2 倍；只压 talker 语言模型（耗时大头），
 # 首次加载多花 1-3 分钟做一次性压缩，之后直接用压缩产物
@@ -281,7 +281,7 @@ def _ensure_tts_base():
 def _idle_unload_watcher():
     """[后台线程] 三模型空闲自动卸载：闲置超阈值释放内存，下次请求惰性重新加载
 
-    - TTS/ASR 阈值 SPEECH_IDLE_UNLOAD（默认 10 分钟），Base 阈值 TTS_BASE_IDLE_UNLOAD（默认 30），0=常驻
+    - TTS/ASR 阈值 SPEECH_IDLE_UNLOAD（默认 30 分钟），Base 阈值 TTS_BASE_IDLE_UNLOAD（默认 30），0=常驻
     - 仅在无请求正在推理时卸载（拿不到并发槽说明有推理进行中，跳过本轮）
     - ASR 需拿满 2 个槽才卸载，避免与进行中的转写并发
     """
